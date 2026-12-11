@@ -41,6 +41,28 @@ Generates random API-request-like records every 5 seconds and archives them to A
    docker run -d --name fun_aws --env-file .env fun_aws
    ```
 
+## Security & CI/CD
+
+### Local Pre-Commit Protection (`git-secrets`)
+`git-secrets` is configured in this repo to block accidental commits containing AWS credentials:
+```bash
+git secrets --scan
+git secrets --scan-history
+```
+
+### GitHub Actions Deployment (EC2 + IAM Role)
+The workflow in `.github/workflows/deploy.yml` verifies syntax on push to `main` and deploys to EC2 via SSH + Docker Compose. Add these **GitHub Repository Secrets** (**Settings → Secrets and variables → Actions**):
+
+| Secret | Example / Description |
+| :--- | :--- |
+| `EC2_HOST` | Public IP or DNS of your EC2 instance |
+| `EC2_USER` | SSH username (e.g., `ec2-user` or `ubuntu`) |
+| `EC2_SSH_KEY` | Private SSH `.pem` key contents |
+| `S3_BUCKET` | Target S3 bucket name |
+| `AWS_REGION` | S3 bucket region (e.g., `us-east-1`) |
+
+Attach an **EC2 IAM Role** with `s3:ListBucket`, `s3:GetObject`, and `s3:PutObject` permissions to the EC2 instance so no static AWS access keys are needed.
+
 ## S3 Storage Format
 
 - Records are appended to `s3://<bucket>/<year>/<month>/file.json`.

@@ -1,0 +1,75 @@
+name: Verify & Deploy to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify script syntax
+        run: |
+          node --check index.js
+          node --check uploadToS3.js
+          bash -n cron.sh
+          bash -n docker-entrypoint.sh
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH key
+        env:
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/ec2_deploy_key
+          chmod 600 ~/.ssh/ec2_deploy_key
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy via SSH and Docker Compose
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+          REPO_URL: https://github.com/${{ github.repository }}.git
+        run: |
+          ssh -i ~/.ssh/ec2_deploy_key "${EC2_USER}@${EC2_HOST}" bash -s <<EOF
+          set -euo pipefail
+
+          APP_DIR="\$HOME/fun-aws"
+          if [ ! -d "\$APP_DIR/.git" ]; then
+            git clone "${REPO_URL}" "\$APP_DIR"
+          fi
+
+          cd "\$APP_DIR"
+          git fetch origin main
+          git reset --hard origin/main
+
+          cat > .env <<ENVFILE
+          S3_BUCKET=${S3_BUCKET}
+          AWS_REGION=${AWS_REGION}
+          ENVFILE
+
+          if docker compose version >/dev/null 2>&1; then
+            docker compose up -d --build
+          else
+            docker-compose up -d --build
+          fi
+
+          docker image prune -f
+          EOF
