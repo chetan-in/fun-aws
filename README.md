@@ -26,6 +26,21 @@ Generates random API-request-like records every 5 seconds and archives them to A
    crontab crontab.example
    ```
 
+## Docker
+
+1. Fill in `.env` (see `.env.example`) with your `S3_BUCKET`, `AWS_REGION`, and AWS credentials (or use an EC2 IAM role).
+
+2. Build and run with Docker Compose:
+   ```bash
+   docker compose up -d --build
+   ```
+
+   Or with `docker` directly:
+   ```bash
+   docker build -t fun_aws .
+   docker run -d --name fun_aws --env-file .env fun_aws
+   ```
+
 ## S3 Storage Format
 
 - Records are appended to `s3://<bucket>/<year>/<month>/file.json`.

@@ -1,0 +1,7 @@
+services:
+  fun_aws:
+    build: .
+    container_name: fun_aws
+    env_file:
+      - .env
+    restart: unless-stopped
