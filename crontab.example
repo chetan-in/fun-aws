@@ -1,0 +1,2 @@
+# Run every 5 minutes to append api_requests.jsonl to S3 and delete the local file
+*/5 * * * * "/Users/chetan/Desktop/fun aws/cron.sh" >> "/Users/chetan/Desktop/fun aws/cron.log" 2>&1

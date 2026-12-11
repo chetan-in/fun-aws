@@ -1,0 +1,5 @@
+node_modules/
+.env
+*.log
+api_requests.jsonl
+.DS_Store
